@@ -1,0 +1,91 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}\usepackage[utf8]{inputenc}\usepackage[margin=1.8cm]{geometry}\usepackage{fvextra}
+\title{WhisperUi: report of the split into src\_, doc\_ and test\_}\date{2026-12-25}
+\begin{document}\maketitle
+Historical record, in Spanish, as written that day: what was compared before and after, what passed, what was
+\textbf{not} tested and what was left to decide. Names and paths are those of that date and may have changed since.
+Lines about credentials and personal data were left out.
+\begin{Verbatim}[breaklines,breakanywhere,fontsize=\footnotesize]
+PRUEBA DE DIVISION whisper_ui_cpp -> src_WhisperUiCpp / doc_WhisperUiCpp / test_WhisperUiCpp   (2026-12-25)
+
+"initial import" (git_wrapper, autor nava, sin trailers), sin remoto, NO empujados, NO creados en GitHub.
+
+1. ARBOL Y CUENTAS
+src_WhisperUiCpp  (72 ficheros + 4 gitlinks = 76 entradas, commit 1d10983)
+  .gitignore .gitmodules CMakeLists.txt LICENSE(AGPL, existe en el original)  core/(22) cli/(1) gui/(10) cmake/(2) resources/(2)
+  scripts/{linux,android,windows}(3) android/(14: Gradle+CMake+gradle-wrapper.jar+font NewCM10)  packaging/arch/(5: PKGBUILD .desktop .install .svg .gitignore)
+  third_party/dr_libs(3, vendored)
+  SUBMODULOS (gitlinks, mismo camino que el original):
+    third_party/whisper.cpp  080bbbe8  https://github.com/ggml-org/whisper.cpp.git   (igual que el original)
+    third_party/soxr         945b592b  https://github.com/chirlu/soxr                  (igual)
+    assets/fonts             0bb1f804  https://github.com/minervarr/fonts              (repo de datos, igual)
+    first_party/audio_engine 7ade2e05  https://github.com/minervarr/src_AudioEngine.git  (antes: .../minervarr/audio_engine @ abe9166)
+      gitlink = HEAD remoto (git ls-remote ... HEAD = 7ade2e05a481da70ace16ccdb38c6b4bdab715d9) = HEAD del src_AudioEngine local.
+doc_WhisperUiCpp  (11 ficheros, commit 093dfb4)
+  README.md (con cabecera SPLIT LAYOUT: ruta vieja -> nueva)  SPLIT_LAYOUT.tex (tabla de equivalencias)
+  manual/ (main.tex refs.bib latexmkrc README.tex figures/sample.png chapters/01-03; era docs/manual/)  notes/packaging_arch/README.md
+test_WhisperUiCpp (13 ficheros, commit 27e300c)
+  CMakeLists.txt  tests/(11: harness.hpp test_main + 9 *_test.cpp)  tools/ui_capture/main.cc (whisper_ui_capture, herramienta debug)
+Cuentas: original 111 entradas versionadas = 71 ficheros de src + .gitmodules + 4 gitlinks (=76 en src) + 10 de doc (8 manual + README + packaging/arch/README)
+  + 12 de test (11 tests/ + 1 ui_capture) + 1 git_wrapper (no copiado) + 12 .spv de android (no copiados) = 111. Nuevos: SPLIT_LAYOUT.tex y el CMakeLists de test_.
+Nada anidado entre los tres. Lo unico "anidado" son los submodulos dentro de src (reglamentario).
+
+2. QUE VA DONDE / EDICIONES
+- src: CMakeLists raiz: (a) los defaults de VK_CANVAS_DIR/FONT_ENGINE_DIR/VKC_DIR pasan a ${MINERVARR_ROOT}/src_VkCanvasLbLaw, src_VulkanFontEngine, src_VkCompute
+  (las variables siguen como override); (b) quitado el bloque de tests (whisper_tests + add_test) y el de whisper_ui_capture (ahora en test_); (c) quitada la linea
+  AUDIO_ENGINE_BUILD_TOOLS (esa opcion ya no existe en src_AudioEngine); (d) quitados whisper_tests/whisper_ui_capture de las listas del bloque -mcmodel=large/linker (embed).
+  android/CMakeLists.txt: mismos 3 defaults; android/app/build.gradle: ../../../Vk_Canvas_Lb_LAW -> ../../../src_VkCanvasLbLaw. scripts/linux/build.sh: solo comentario y el echo
+  final (ya no lista whisper_tests/whisper_ui_capture). PKGBUILD: fuentes -> src_WhisperUiCpp / src_VkCanvasLbLaw / src_VulkanFontEngine (github minervarr), rutas de licencias
+- Motores NO publicados (VkCanvasLbLaw, VulkanFontEngine, VkCompute): NO son submodulos (el original ya los localizaba por variable con hermano): solo cambia el defecto a ../src_X.
+- test_: CMakeLists raiz nuevo: WUI_SRC_DIR (defecto ../src_WhisperUiCpp; FATAL_ERROR claro si falta: probado con -DWUI_SRC_DIR=/nonexistent) y WUI_DOC_DIR (informativa,
+  ningun test la usa). add_subdirectory(src) y define whisper_tests (add_test igual) + whisper_ui_capture (solo Debug y no-Windows, como el original). Debug por defecto. Replica
+  las reglas -mcmodel=large/linker del modo WHISPER_EMBED_MODEL para sus dos targets. tests/settings_test.cpp y gpu_devices_test.cpp: #include "../core/x.h" -> "core/x.h".
+- doc: manual, README, notes; ademas SPLIT_LAYOUT.tex y un parrafo nuevo en el cap. 03 del manual. El resto conserva rutas viejas (historico).
+- Modelos de whisper (ggml-*.bin/.gguf): NO se copian ni se versionan (*.bin, *.gguf y models/ ya estaban en .gitignore). Van en <carpeta del ejecutable>/models/, o en la carpeta
+  de WHISPER_MODEL_DIR, o el fichero de WHISPER_MODEL_PATH (o -DWHISPER_EMBED_MODEL=ON -DWHISPER_EMBED_MODEL_PATH=...). Los tests NO necesitan modelo.
+  (sdk.dir, ya ignorado por git) no se copio.
+- LICENSE: existe (AGPL-3.0), en src.
+
+3. LINEA BASE (original) vs REPARTO. Debug, Ninja, mismo host. Original = copia sin build ni .git en _scratch/orig_WhisperUiCpp (con submodulos), configurada con
+   -DVK_CANVAS_DIR=~/code/minervarr/Vk_Canvas_Lb_LAW -DFONT_ENGINE_DIR=.../vulkan_font_engine -DVKC_DIR=.../vk_compute (los ORIGINALES de los motores);
+   reparto = cmake -S test_WhisperUiCpp (motores = los src_ repartidos, por los defectos hermanos).
+test                original (3 corridas)        reparto (3 corridas)
+whisper_tests       Passed x3 (56 tests, 0 fallos) Passed x3 (56 tests, 0 fallos)
+dsp_null_test       Passed x3                    (no existe en el reparto) *
+dsp_bench           Passed x3                    (no existe) *
+a2dp_sbc_test       Passed x3                    (no existe) *
+requantize_test     Passed x3                    (no existe) *
+ring_buffer_test    Passed x3                    (no existe) *
+audio_catalog_check Passed x3                    (no existe) *
+audio_lean_proofs   Passed x3                    (no existe) *
+Totales: original 8/8 (x3, sin intermitencias); reparto 1/1 (x3).
+* DIFERENCIA DECLARADA: en el original los 7 tests extra NO son de esta app: son los tests del motor audio_engine, que su CMake registra cuando se embebe en Debug. En el reparto el
+  motor publicado (src_AudioEngine) ya no los lleva (estan en test_AudioEngine, donde pasan 7/7, ver PRUEBA_AudioEngine.txt). No los he registrado en test_WhisperUiCpp porque el
+  CMakeLists de test_AudioEngine es un proyecto raiz que vuelve a anadir el motor (duplicaria targets ae_*). Confirmar si se quiere otra cosa.
+- Mismos ejecutables de la app: whisper_destilado (82 412 760 B orig / 82 413 976 B reparto), whisper_destilado_cli (73 058 680 / 73 059 344), whisper_tests, whisper_ui_capture
+  (--list: 13 lineas en ambos). Pasos Ninja: 652 orig vs 515 reparto (el original ademas compilaba 5 tests del motor audio y 16 tests del motor de fuentes vk_font_core/*, que en el
+  reparto estan en test_AudioEngine / test_VulkanFontEngine). Avisos de compilacion (warning:): 5 y 5.
+- src solo (cmake -S src_WhisperUiCpp -Debug): configura rc=0; compila (499 pasos Ninja) rc=0 y enlaza whisper_destilado y whisper_destilado_cli
+- Android y Windows y empaquetado PKGBUILD: NO comprobados (sin SDK/NDK ni MSVC aqui, makepkg tarda 30 min y clona de GitHub repos aun no publicados).
+- NO comprobado: whisper_destilado --selftest / transcripcion real (requiere un modelo), arranque de la GUI (requiere sesion Wayland interactiva), modo WHISPER_EMBED_MODEL=ON.
+
+4. DOCS: manual compilado en copia privada con latexmk -lualatex (original y reparto): rc=0 ambos, main.pdf generado, 0 "Warning" en main.log en ambos. SPLIT_LAYOUT.tex compila con lualatex (rc=0).
+   latexmkrc conserva la ruta absoluta ~/code/minervarr/latexApaSeveTemplate/tex (apa7x), sin tocar.
+
+6. DECISIONES A CONFIRMAR / SIN CLASIFICAR
+ a) git_wrapper (ELF versionado en la raiz del original): no copiado (herramienta del sistema). android/app/src/main/assets/shaders/*.spv (12): no copiados (los regenera
+    android/CMakeLists.txt con slangc y se ignoran ahora); si se prefieren versionados hay que quitarlos del .gitignore y copiarlos. font NewCM10-Book.otf de android/assets: se queda (recurso).
+ b) tools/ui_capture (whisper_ui_capture) lo he puesto en test_ (herramienta de depuracion/capturas); alternativa: src.
+ c) Submodulos en src: los 4 gitlinks; en la copia de trabajo estan presentes (clonados de los originales locales; origin reescrito a las URLs upstream). first_party/audio_engine arrastra
+    sus propios submodulos (libusb, flac): libusb hace falta para ae_usb (se puebla con git submodule update --init --recursive; aqui se pobló desde el clon local); flac no hace falta (decoders OFF).
+ d) Defecto Debug en test_ (en el original, el tipo por defecto era Release y whisper_ui_capture solo existia en Debug).
+ e) packaging/arch/README.md y README.md: a doc (regla "src sin README"); el PKGBUILD sigue funcionando solo si los repos src_* estan publicados en GitHub.
+ f) CMake de whisper.cpp: arrastra el aviso CMP0115 de soxr (preexistente).
+
+7. CONSUMIDORES / QUE CAMBIAR EN EL ORIGINAL
+ - El original (whisper_ui_cpp) sigue apuntando a Vk_Canvas_Lb_LAW, vulkan_font_engine y vk_compute (nombres viejos) y al submodulo minervarr/audio_engine: no se ha tocado.
+ - Para usar el reparto en su sitio: publicar src_VkCanvasLbLaw, src_VulkanFontEngine (y src_VkCompute si se usa) junto a src_WhisperUiCpp; los defectos hermanos ya lo esperan.
+ - Quien dependiera de tests/ o tools/ui_capture o de los 7 tests del motor que corria ctest: ahora test_WhisperUiCpp (1 test) y test_AudioEngine (los 7 del motor).
+
+\end{Verbatim}
+\end{document}
