@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2cm]{geometry}
+\title{WhisperUi on Windows (recipe, never compiled since the split)}
+\begin{document}\maketitle
+There is no Windows application yet. To create \texttt{src\_windows\_WhisperUi}:
+\begin{enumerate}
+\item Add \texttt{src\_WhisperUi} as a submodule and \texttt{add\_subdirectory()} it.
+\item Copy \texttt{test\_WhisperUi/windows/audio/} (WASAPI backend and the two seam functions) and add both files to
+\texttt{whisper\_core}; link \texttt{ole32 propsys mmdevapi avrt uuid}.
+\item Copy \texttt{test\_WhisperUi/windows/resources/} (\texttt{app.rc}, \texttt{app.manifest}); compile with
+\texttt{/utf-8} and \texttt{/MANIFEST:NO}.
+\item Copy the Win32 glue from \texttt{doc\_VulkanCanvas/recipes/RECIPE\_WINDOWS\_WIN32.tex}.
+\item Entry point, shaders and fonts: as in \texttt{src\_linux\_WhisperUi/CMakeLists.txt} and \texttt{main.cc}.
+\item Keep the \texttt{whisper.cpp} build directory short (MAX\_PATH), for example under \texttt{\%USERPROFILE\%}.
+\end{enumerate}
+\end{document}
